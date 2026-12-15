@@ -16,7 +16,8 @@ datasource db {
 model Credencial {
   id        Int      @id @default(autoincrement())
   email     String   @unique
-  password  String
+  password  String?
+  googleId  String?  @unique
   perfil    Perfil? // Relación 1:1 con Perfil
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt()
