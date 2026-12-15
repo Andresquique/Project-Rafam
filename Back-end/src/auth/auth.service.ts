@@ -51,7 +51,8 @@ export class AuthService {
   async login(dto: AuthDto): Promise<{ access_token: string }> {
     const user = await this.credencial.findByEmail(dto.email);
 
-    const isValid = user && (await bcrypt.compare(dto.password, user.password));
+    const isValid =
+      user?.password && (await bcrypt.compare(dto.password, user.password));
     if (!isValid) {
       throw new UnauthorizedException('Password o email incorrecto');
     }
