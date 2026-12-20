@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString } from 'class-validator';
+import { IsEmail, IsString, MinLength } from 'class-validator';
 
 export class CreateCredencialDto {
   @ApiProperty()
@@ -9,5 +9,6 @@ export class CreateCredencialDto {
 
   @ApiProperty()
   @IsString()
+  @MinLength(6)
   password: string;
 }

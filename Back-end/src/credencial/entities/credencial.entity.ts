@@ -34,4 +34,27 @@ export class Credencial {
       include: { perfil: true },
     });
   }
+
+  async findByGoogleId(googleId: string) {
+    return this.prisma.credencial.findUnique({
+      where: { googleId },
+      include: { perfil: true },
+    });
+  }
+
+  async createWithGoogle(email: string, googleId: string) {
+    return this.prisma.credencial.create({
+      data: {
+        email,
+        googleId,
+        password: null,
+        perfil: {
+          create: {
+            nivel_actual_id: 0,
+          },
+        },
+      },
+      include: { perfil: true },
+    });
+  }
 }

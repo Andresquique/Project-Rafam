@@ -4,8 +4,12 @@
 "use client"
 
 import React, { useState, FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, UserPlus } from "lucide-react";
-import { RegisterDto } from "@/types/auth.types";
+import { RegisterDto, AuthResponse, UserPayload } from "@/types/auth.types";
+import apiClient from "@/api/axios.client";
+import { useAuthStore } from "@/stores/auth.store";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 
 interface SignInComponentProps {
   isOpen: boolean;
@@ -25,7 +29,9 @@ function SignInComponent({ isOpen, onClose, onSubmit }: SignInComponentProps) {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-
+  const router = useRouter();
+  const [isGoogleLoading, setIsGoogleLoading] = useState<boolean>(false);
+  const [googleError, setGoogleError] = useState<string>('');
   // modal cerrado, no renderizo nada
   if (!isOpen) return null;
 
@@ -59,9 +65,47 @@ function SignInComponent({ isOpen, onClose, onSubmit }: SignInComponentProps) {
     setConfirmPasswordError('');
     setShowPassword(false);
     setShowConfirmPassword(false);
+    setGoogleError('');
+  };
+
+  const handleGoogleCredential = async (credential: string) => {
+    setGoogleError('');
+    setIsGoogleLoading(true);
+    let tokenSet = false;
+
+    try {
+      const {
+        data: { access_token },
+      } = await apiClient.post<AuthResponse>('/auth/google', {
+        idToken: credential,
+      });
+
+      // Guardamos el token antes de pedir el perfil para que el interceptor lo use.
+      useAuthStore.setState({ accessToken: access_token, isAuthenticated: true });
+      tokenSet = true;
+
+      const { data: user } = await apiClient.get<UserPayload>('/auth/me');
+
+      useAuthStore.getState().updateAuthData({ access_token, user });
+
+      resetForm();
+      onClose();
+      router.push(user.rol === 'admin' || user.rol === 'Administrador' ? '/admin' : '/home');
+    } catch (error: any) {
+      if (tokenSet) useAuthStore.getState().logout();
+      const message =
+        error?.response?.data?.message ||
+        error?.message ||
+        'No se pudo crear la cuenta con Google.';
+      setGoogleError(message);
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
   const handleClose = () => {
+    if (isGoogleLoading) return;
+
     // cerrar siempre resetea, si no al volver a abrir quedan los datos viejos
     resetForm();
     onClose();
@@ -69,6 +113,8 @@ function SignInComponent({ isOpen, onClose, onSubmit }: SignInComponentProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
+    if (isGoogleLoading) return;
 
     // corro las tres validaciones y guardo los mensajes en el estado
     const emailValidationMessage = validateEmail(email);
@@ -208,22 +254,45 @@ function SignInComponent({ isOpen, onClose, onSubmit }: SignInComponentProps) {
                 </div>
                 {confirmPasswordError && <p className="text-sm italic text-red-500">{confirmPasswordError}</p>}
               </div>
+
+              <div className="mt-6">
+                <div className="mb-4 flex items-center gap-4">
+                  <div className="h-px flex-1 bg-rafam-blue/20" />
+                  <span className="text-sm font-semibold text-rafam-blue/70">o</span>
+                  <div className="h-px flex-1 bg-rafam-blue/20" />
+                </div>
+                <p className="mb-3 text-center text-sm font-semibold text-rafam-blue/70">
+                  O creá tu cuenta con Google
+                </p>
+                <GoogleAuthButton
+                  text="signup_with"
+                  disabled={isSubmitting || isGoogleLoading}
+                  onCredential={handleGoogleCredential}
+                  onError={setGoogleError}
+                />
+                {isGoogleLoading && (
+                  <p className="mt-2 text-center text-sm text-rafam-blue/70">Conectando con Google...</p>
+                )}
+                {googleError && (
+                  <p className="mt-2 text-center text-sm italic text-red-500">{googleError}</p>
+                )}
+              </div>
             </div>
           </div>
 
           <div className="mt-8 flex flex-wrap justify-center gap-4">
-            {/* los dos botones se deshabilitan mientras se está registrando */}
+            {/* los botones se deshabilitan mientras se registra o se conecta con Google */}
             <button
               type="button"
               onClick={handleClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isGoogleLoading}
               className="rounded-lg bg-muted px-10 py-4 text-xl font-bold text-foreground transition-colors hover:bg-muted/70 focus:outline-none focus:ring-2 focus:ring-rafam-blue/40 disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isGoogleLoading}
               className="rounded-lg bg-rafam-blue px-16 py-4 text-2xl font-bold text-rafam-yellow transition-colors hover:bg-rafam-blue-dark focus:outline-none focus:ring-2 focus:ring-rafam-blue/40 disabled:opacity-50"
             >
               {isSubmitting ? "Procesando..." : "Continuar"}

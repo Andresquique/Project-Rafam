@@ -22,4 +22,12 @@ export class CredencialService {
   async create(email: string, password: string) {
     return this.credencial.create(email, password);
   }
+
+  async findByGoogleId(googleId: string) {
+    return this.credencial.findByGoogleId(googleId);
+  }
+
+  async createWithGoogle(email: string, googleId: string) {
+    return this.credencial.createWithGoogle(email, googleId);
+  }
 }
